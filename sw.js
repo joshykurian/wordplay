@@ -2,7 +2,7 @@
    Caches the game shell so it opens offline. Audio and text from the
    media proxy (/api/...) are always fetched live and never cached here.
    Bump CACHE_VERSION on every release so players receive the update. */
-const CACHE_VERSION = "wordplay-v6";
+const CACHE_VERSION = "wordplay-v7";
 const SHELL = [
   "./",
   "./index.html",

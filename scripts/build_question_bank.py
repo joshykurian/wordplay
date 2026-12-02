@@ -41,6 +41,19 @@ STOP = set("""the and that with from have this shall unto them their they which 
 thy thee thou hath hast not but for his her its are was been made also shall all one out him come even yet about
 those these then than let saith said into may might must should would could".split()""".replace('"', '').split())
 
+
+# Verses reviewed by hand and removed from Who Said It: the speaker is a nation or group,
+# not a named person, the quote is narration only, or the speaker is wrong for the verse.
+WHO_REVIEW_EXCLUDE = {
+    "Numbers 22:4",      # speaker is "Moab" (a nation/elders)
+    "Numbers 20:18",     # speaker is "Edom" (a nation)
+    "Jeremiah 2:6",      # speaker word is "Neither"
+    "Jeremiah 32:6",     # the LORD's word, not a quoted speech of Jeremiah
+    "Mark 6:15",         # speaker is "Others"
+    "Acts 8:37",         # the speech belongs to the eunuch, not Philip
+    "Matthew 22:1",      # narration only; the parable is not quoted
+}
+
 def core(w):
     return re.sub(r"^[^A-Za-z]+|[^A-Za-z]+$", "", w)
 
@@ -116,7 +129,10 @@ def build():
         speakers = []
         for c, n, t in verses:
             m = re.match(r"^(?:(?:And|Then|But|So|Now|Jesus answered and) )?((?:[A-Z][a-z]+)(?: [A-Z][a-z]+)?) (?:said|spake|answered|saith)\b(.*)$", t)
-            if m and m.group(1) not in ("The", "It", "He", "She", "They", "Behold", "Verily", "Blessed", "Thus"):
+            NOT_A_SPEAKER = {"The", "It", "He", "She", "They", "Behold", "Verily", "Blessed", "Thus",
+                             "And", "Then", "But", "So", "Now", "Therefore", "Some", "That", "Which",
+                             "Again", "Zion", "Wherefore", "Yet", "For", "If", "Also", "Moreover"}
+            if m and m.group(1).split()[0] not in NOT_A_SPEAKER:
                 rest = m.group(2).strip(" ,:;")
                 rest = re.sub(r"^unto [^,:;]+[,:;]?\s*", "", rest).strip()
                 if len(rest.split()) >= 6:
@@ -125,7 +141,7 @@ def build():
         if len(names) >= 4:
             seen = set()
             for sp, c, n, quote in rng.sample(speakers, len(speakers)):
-                if len(entry["who"]) >= 6 or (sp, c, n) in seen:
+                if len(entry["who"]) >= 6 or (sp, c, n) in seen or f"{name} {c}:{n}" in WHO_REVIEW_EXCLUDE:
                     continue
                 seen.add((sp, c, n))
                 distract = rng.sample([x for x in names if x != sp], 3)

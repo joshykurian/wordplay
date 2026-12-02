@@ -80,6 +80,7 @@ Choose **Easy**, **Medium** or **Hard** on the home page. The level applies to e
 
 | Setting | Easy | Medium | Hard |
 |---|---|---|---|
+| Questions per round (Bible Trivia, Who Said It, Bible Characters) | 5 | 8 | 12 |
 | Lives (Bible Trivia, Bible Characters) | 5 | 3 | 1 |
 | Options in multiple choice (Bible Trivia, Who Said It) | 3 | 4 | 4 |
 | Lifelines 50:50 and Hint (Bible Trivia) | Yes | Yes | No |
@@ -89,6 +90,17 @@ Choose **Easy**, **Medium** or **Hard** on the home page. The level applies to e
 | Head points multiplier | x1 | x1.5 | x2 |
 
 The level is saved with each game in your history. Hard is for groups who know Scripture well. Easy suits beginners and children.
+
+### Skip and Quit
+
+While a game is running, a bar at the bottom of the screen has two buttons:
+
+- **Skip:** on a question, Skip shows the correct answer and moves on. A skipped question scores no point and costs no life. In games that use one passage or puzzle (Echo, Scene Detective, Story Builder, Memory Verse, Bible Crossword, Word Search), Skip loads a different one.
+- **Quit game:** asks first, then returns to the home screen. A round you quit is not saved.
+
+### Random questions
+
+The random options (whole Bible, Old Testament, New Testament) and multi-book choices spread each round across books: one question is taken from each book in turn, so a round of 8 normally comes from 8 different books. For the whole Bible, Old and New Testament books alternate. Questions you have just seen are used last, until you reload the page.
 
 ---
 
@@ -214,7 +226,7 @@ Wordplay is a learning tool. Its questions, clues, passages and summaries are wr
   |---|---|
   | Memory Verse | 66 |
   | Bible Trivia | 66 (3 John has nine questions; one comes from another book) |
-  | Who Said It | 22 (generated from the text, and some written by hand) |
+  | Who Said It | 23 (generated from the text, and some written by hand) |
   | Echo | 66 |
   | Bible Characters | 41 |
   | Bible Crossword | 45 |

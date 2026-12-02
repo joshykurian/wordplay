@@ -129,6 +129,186 @@
         "Hosea",
         "Isaiah"
       ]
+    },
+    {
+      "book": "Leviticus",
+      "ref": "Leviticus 10:19",
+      "speaker": "Aaron",
+      "distractors": [
+        "Moses",
+        "Nadab",
+        "Eleazar"
+      ]
+    },
+    {
+      "book": "Amos",
+      "ref": "Amos 7:12",
+      "speaker": "Amaziah",
+      "distractors": [
+        "Jeroboam",
+        "Hosea",
+        "Isaiah"
+      ]
+    },
+    {
+      "book": "Deuteronomy",
+      "ref": "Deuteronomy 31:1-2",
+      "speaker": "Moses",
+      "distractors": [
+        "Joshua",
+        "Aaron",
+        "Samuel"
+      ]
+    },
+    {
+      "book": "Ezra",
+      "ref": "Ezra 1:2",
+      "speaker": "Cyrus",
+      "distractors": [
+        "Darius",
+        "Artaxerxes",
+        "Nebuchadnezzar"
+      ]
+    },
+    {
+      "book": "Jonah",
+      "ref": "Jonah 4:9",
+      "speaker": "God",
+      "distractors": [
+        "Elijah",
+        "Moses",
+        "Nathan"
+      ]
+    },
+    {
+      "book": "Galatians",
+      "ref": "Galatians 5:2",
+      "speaker": "Paul",
+      "distractors": [
+        "Peter",
+        "Barnabas",
+        "Silas"
+      ]
+    },
+    {
+      "book": "Philemon",
+      "ref": "Philemon 1:19",
+      "speaker": "Paul",
+      "distractors": [
+        "Timothy",
+        "Onesimus",
+        "Apollos"
+      ]
+    },
+    {
+      "book": "2 Corinthians",
+      "ref": "2 Corinthians 10:1",
+      "speaker": "Paul",
+      "distractors": [
+        "Peter",
+        "Barnabas",
+        "Titus"
+      ]
+    },
+    {
+      "book": "Daniel",
+      "ref": "Daniel 2:20",
+      "speaker": "Daniel",
+      "distractors": [
+        "Nebuchadnezzar",
+        "Arioch",
+        "Belshazzar"
+      ]
+    },
+    {
+      "book": "Daniel",
+      "ref": "Daniel 2:27",
+      "speaker": "Daniel",
+      "distractors": [
+        "Nebuchadnezzar",
+        "Arioch",
+        "Ezra"
+      ]
+    },
+    {
+      "book": "Daniel",
+      "ref": "Daniel 5:17",
+      "speaker": "Daniel",
+      "distractors": [
+        "Belshazzar",
+        "Nebuchadnezzar",
+        "Darius"
+      ]
+    },
+    {
+      "book": "Ruth",
+      "ref": "Ruth 1:11",
+      "speaker": "Naomi",
+      "distractors": [
+        "Orpah",
+        "Elimelech",
+        "Mahlon"
+      ]
+    },
+    {
+      "book": "Ruth",
+      "ref": "Ruth 1:16",
+      "speaker": "Ruth",
+      "distractors": [
+        "Orpah",
+        "Mahlon",
+        "Chilion"
+      ]
+    },
+    {
+      "book": "Ruth",
+      "ref": "Ruth 4:9",
+      "speaker": "Boaz",
+      "distractors": [
+        "Obed",
+        "Jesse",
+        "Naomi"
+      ]
+    },
+    {
+      "book": "Esther",
+      "ref": "Esther 5:4",
+      "speaker": "Esther",
+      "distractors": [
+        "Vashti",
+        "Hathach",
+        "Ahasuerus"
+      ]
+    },
+    {
+      "book": "Esther",
+      "ref": "Esther 7:6",
+      "speaker": "Esther",
+      "distractors": [
+        "Mordecai",
+        "Ahasuerus",
+        "Harbona"
+      ]
+    },
+    {
+      "book": "Isaiah",
+      "ref": "Isaiah 37:6",
+      "speaker": "Isaiah",
+      "distractors": [
+        "Hezekiah",
+        "Rabshakeh",
+        "Eliakim"
+      ]
+    },
+    {
+      "book": "Job",
+      "ref": "Job 42:1-2",
+      "speaker": "Job",
+      "distractors": [
+        "Eliphaz",
+        "Bildad",
+        "Elihu"
+      ]
     }
   ]
 }

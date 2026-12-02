@@ -2,6 +2,25 @@
 
 All notable changes to Wordplay are recorded here. Versions follow the form `major.minor`.
 
+## 1.16 - Skip and Quit, shorter rounds, questions from across the Bible
+
+### Added
+- A Skip and Quit bar appears at the bottom of the screen while a game is running.
+- Skip on a question shows the correct answer and moves on. A skipped question scores no point and costs no life. This works in Who Said It, Bible Trivia, Bible Characters, Scene Detective, Covenant Quest and the typed-answer formats.
+- In one-passage games (Echo, Scene Detective, Story Builder, Memory Verse, Bible Crossword, Word Search), Skip loads a different passage or puzzle.
+- Quit game asks first, then returns to the home screen. The round is not saved.
+- New browser test `tests/skip_quit_check.py` (29 checks).
+
+### Changed
+- Round length depends on the level: Easy 5, Medium 8, Hard 12 questions (Bible Trivia, Who Said It, Bible Characters). Who Said It was 4 and Bible Trivia was 10.
+- Random rounds spread across books: one question per book in turn, with Old and New Testament books alternating for the whole Bible. Questions seen recently are used last.
+- The Bible Trivia and Bible Characters introductions show the real number of lives for the level, and say when there are no lifelines.
+
+### Fixed
+- Story Builder (Arrange the cards): moving a card no longer switches the title to a different story.
+- Who Said It: removed generated items whose "speaker" was a sentence word such as "And" or "Then" (for example Daniel 10:19), a nation or group, or the wrong person. Added 18 hand-written items where the speaker is named in the verse.
+- Covenant Quest clip 5: the answer now reads "Twenty pieces of silver", as in Genesis 37:28.
+
 ## 1.15.2 - Crossword clues: Across and Down with their numbers
 
 ### Changed

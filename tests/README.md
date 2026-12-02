@@ -16,6 +16,7 @@ These tests open Wordplay in a real Chromium browser and play through it.
    `python3 tests/leaderboard_check.py`: checks the shared leaderboard (opt-in, nickname only, top list, stop sharing). Firebase is replaced by a stand-in.
    `python3 tests/about_check.py`: checks the About page.
    `python3 tests/scope_check.py`: checks the choice after Start (whole Bible, New or Old Testament, or chosen books), greyed-out options, and that questions stay in scope.
+   `python3 tests/skip_quit_check.py`: checks the Skip and Quit bar, round length by level (5, 8, 12), and that random rounds spread across books and both Testaments.
    `python3 tests/analytics_check.py`: checks consent, events (no names), child-directed settings, and that the game works if Firebase is unreachable. Firebase is replaced by a stand-in, so no real data is sent.
 
 To test a published site instead of a local one, set `WORDPLAY_URL`, for example

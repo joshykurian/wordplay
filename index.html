@@ -106,6 +106,11 @@ textarea.tx-answers{min-height:44px}
 .sel{width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid rgba(127,127,127,.4);background:var(--bg);color:var(--ink)}
 .skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}.skip-link:focus{left:8px;top:8px;width:auto;height:auto;overflow:visible;z-index:99;background:#fff;color:#000;padding:8px 12px;border-radius:8px}
 .scope-grid{display:grid;gap:10px}.scope-btn{text-align:left;padding:14px 16px;border-radius:14px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid rgba(127,127,127,.35)}.scope-btn small{display:block;opacity:.75;margin-top:4px;font-size:.85rem}.scope-btn:disabled{opacity:.45;cursor:not-allowed}.tile.on{outline:2px solid var(--accent);font-weight:700}
+#gamebar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:none;justify-content:center;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid rgba(127,127,127,.3);box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+#gamebar.show{display:flex}#gamebar button{margin:0;min-width:120px}#gamebar button:disabled{opacity:.45;cursor:not-allowed}
+body.in-game main{padding-bottom:90px}
+.qc-back{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.qc-box{background:var(--card);color:var(--ink);border-radius:14px;padding:18px 20px;max-width:380px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.25)}.qc-box h3{margin-top:0}
 </style>
 </head>
 <body>
@@ -126,6 +131,10 @@ textarea.tx-answers{min-height:44px}
   <div id="stage"></div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="gamebar" role="toolbar" aria-label="Game controls">
+  <button id="gb-skip" type="button">Skip</button>
+  <button id="gb-quit" class="alt" type="button">Quit game</button>
+</div>
 
 <script>
 /* Shows any start-up error on the page, instead of a blank screen */
@@ -355,7 +364,7 @@ const COVENANT = [
    mission:"Offer the thing you hold most tightly to God in prayer this week." },
   {clip:5, title:"Joseph Betrayed and Taken to Egypt", ref:"Genesis 37, 39",
    summary:"Joseph's dreams provoke jealousy among his brothers. They sell him into slavery and deceive Jacob. In Egypt, Joseph serves Potiphar but is falsely accused and imprisoned.",
-   q:"For how much silver was Joseph sold?", options:["Twenty shekels","Thirty shekels","A talent of gold","Fifty coins"], correct:0, note:"Genesis 37:28.",
+   q:"For how much silver was Joseph sold?", options:["Twenty pieces of silver","Thirty pieces of silver","A talent of gold","Fifty coins"], correct:0, note:"Genesis 37:28 - twenty pieces of silver.",
    heart:"When have you been treated unfairly, and how did you respond?",
    mission:"Pray for someone who has wronged you, and ask God to help you release the hurt." },
   {clip:6, title:"Joseph Rises to Power and Saves His Family", ref:"Genesis 41, 45",
@@ -545,11 +554,53 @@ const LISTENING = [
     {q:"How did the older son respond to the celebration?", options:["He was glad and joined in","He was angry and refused to go in","He left home at once","He asked for his own inheritance"], correct:1} ] }
 ];
 
-/* Selects content: selected book first, then same testament, then all */
+/* ===== RANDOM SELECTION =====
+   Questions are spread across books: the books are shuffled and one question is taken
+   from each book in turn, so a round of 8 questions comes from 8 different books when
+   there are enough. When both Testaments are in play, Old and New Testament books
+   alternate. Questions seen recently (in this visit) are used last. */
+const RECENT = [];
+const RECENT_MAX = 400;
+function itemKey(x){ return (x.book || "") + "|" + (x.note || x.ref || x.q || x.quote || x.title || x.name || x.template || ""); }
+function recentRank(x){ return RECENT.indexOf(itemKey(x)); }   // -1 = not seen yet
+function remember(list){
+  list.forEach(x => { const k = itemKey(x), j = RECENT.indexOf(k); if(j >= 0) RECENT.splice(j, 1); RECENT.push(k); });
+  while(RECENT.length > RECENT_MAX) RECENT.shift();
+}
+function isNT(book){ return NT_BOOKS.indexOf(book) >= 0; }
+function spread(items, n){
+  if(!items.length || n <= 0) return [];
+  const byBook = new Map();
+  shuffleArr(items).forEach(x => { if(!byBook.has(x.book)) byBook.set(x.book, []); byBook.get(x.book).push(x); });
+  byBook.forEach(list => list.sort((a, b) => recentRank(a) - recentRank(b)));   // unseen first
+  let books = shuffleArr([...byBook.keys()]);
+  books.sort((a, b) => recentRank(byBook.get(a)[0]) - recentRank(byBook.get(b)[0]));   // books with unseen questions first
+  const ot = books.filter(b => !isNT(b)), nt = books.filter(b => isNT(b));
+  if(ot.length && nt.length){
+    const first = Math.random() < 0.5 ? ot : nt, second = first === ot ? nt : ot;
+    books = [];
+    for(let i = 0; i < Math.max(first.length, second.length); i++){
+      if(i < first.length) books.push(first[i]);
+      if(i < second.length) books.push(second[i]);
+    }
+  }
+  const out = [];
+  while(out.length < n){
+    let took = false;
+    for(const b of books){
+      const list = byBook.get(b);
+      if(list.length){ out.push(list.shift()); took = true; if(out.length >= n) break; }
+    }
+    if(!took) break;
+  }
+  remember(out);
+  return out;
+}
+/* In-scope questions first; other books only when the choice has too few */
 function pool(items, n){
-  const b = shuffleArr(items.filter(i => inScope(i.book)));
-  const o = shuffleArr(items.filter(i => !inScope(i.book)));
-  return [...b, ...o].slice(0, n);
+  const inside = spread(items.filter(i => inScope(i.book)), n);
+  if(inside.length >= n) return inside;
+  return inside.concat(spread(items.filter(i => !inScope(i.book)), n - inside.length));
 }
 function notice(picked){
   const off = [...new Set(picked.filter(i => !inScope(i.book)).map(i => i.book))];
@@ -710,9 +761,63 @@ function toast(msg){
 }
 
 /* ============================================================
+   GAME BAR: Skip and Quit, shown at the bottom while a game is running.
+   Each screen that can be skipped registers what Skip does with setSkip().
+   ============================================================ */
+let SKIP_FN = null;
+function setSkip(fn){ SKIP_FN = fn || null; syncGameBar(); }
+function syncGameBar(){
+  const bar = document.getElementById("gamebar");
+  if(!bar) return;
+  const on = window.currentView === "play";
+  bar.classList.toggle("show", on);
+  document.body.classList.toggle("in-game", on);
+  const s = document.getElementById("gb-skip");
+  s.disabled = !SKIP_FN;
+  s.title = SKIP_FN ? "Skip this one and see the answer" : "Nothing to skip on this screen";
+}
+function doSkip(){
+  const f = SKIP_FN;
+  if(!f) return;
+  SKIP_FN = null;
+  syncGameBar();
+  f();
+}
+function askQuit(){
+  if(document.getElementById("qc")) return;
+  const d = document.createElement("div");
+  d.id = "qc"; d.className = "qc-back";
+  d.innerHTML = `<div class="qc-box" role="dialog" aria-modal="true" aria-labelledby="qc-t">
+      <h3 id="qc-t">Quit this game?</h3>
+      <p class="muted">Your answers in this round will not be saved.</p>
+      <button id="qc-yes" type="button">Quit game</button>
+      <button id="qc-no" class="alt" type="button">Keep playing</button>
+    </div>`;
+  document.body.appendChild(d);
+  document.getElementById("qc-no").onclick = () => d.remove();
+  document.getElementById("qc-yes").onclick = () => { d.remove(); quitGame(); };
+  d.addEventListener("click", e => { if(e.target === d) d.remove(); });
+  document.getElementById("qc-no").focus();
+}
+function quitGame(){
+  clearInterval(quizTimer);
+  try{ track("game_quit", { level: levelName() }); }catch(e){}
+  REVIEW.length = 0;
+  setSkip(null);
+  go("home");
+  window.scrollTo({top:0});
+}
+document.getElementById("gb-skip").onclick = doSkip;
+document.getElementById("gb-quit").onclick = askQuit;
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape"){ const d = document.getElementById("qc"); if(d) d.remove(); }
+});
+
+/* ============================================================
    HEADER AND NAVIGATION
    ============================================================ */
 function paintHeader(){
+  syncGameBar();
   const p = activePlayer();
   const who = document.getElementById("who");
   const nav = document.getElementById("nav");
@@ -725,6 +830,7 @@ function paintHeader(){
 window.currentView = "home";
 function go(view){
   window.currentView = view;
+  if(view !== "play") setSkip(null);
   if(view === "home") return showHome();
   if(view === "play") return showPlay();
   if(view === "progress") return showProgress();
@@ -799,6 +905,8 @@ let pickingModule = 0;
 
 /* Records a finished module and shows the reward screen */
 function finishModule(name, head, max, hh){
+  window.currentView = "result";
+  setSkip(null);
   track("game_finished", { game: name, level: levelName(), head: head, max: max });
   const p = activePlayer();
   const before = earnedBadges(statsFor(p.id));
@@ -900,7 +1008,7 @@ function showBoard(){
    QUESTION RUNNER (multiple choice, used by several modules)
    ============================================================ */
 function runQuestions(qs, onFinish, i=0, score=0){
-  if(i >= qs.length) return onFinish(score, qs.length);
+  if(i >= qs.length){ setSkip(null); return onFinish(score, qs.length); }
   const q = qs[i];
   document.getElementById("stage").innerHTML = `
     <div class="card">
@@ -910,22 +1018,28 @@ function runQuestions(qs, onFinish, i=0, score=0){
       <div id="fb"></div>
     </div>`;
   const opts = document.getElementById("opts");
+  /* k is the chosen option, or -1 when the player skips */
+  const answer = k => {
+    if(btns[0] && btns[0].disabled) return;
+    setSkip(null);
+    btns.forEach(x => x.disabled = true);
+    const skipped = k < 0;
+    const ok = k === q.correct;
+    addReview(q.q, q.options[q.correct], ok);
+    if(!skipped) btns[k].classList.add(ok ? "correct" : "wrong");
+    if(!ok) btns[q.correct].classList.add("correct");
+    document.getElementById("fb").innerHTML = `
+      <div class="feedback">${ok ? "Correct." : skipped ? "Skipped. The answer is highlighted." : "Not quite - the answer is highlighted."} ${q.note || ""}</div>
+      <button id="nextq">${i+1 < qs.length ? "Next question" : "See result"}</button>`;
+    document.getElementById("nextq").onclick = () => runQuestions(qs, onFinish, i+1, score + (ok ? 1 : 0));
+  };
   const btns = q.options.map((o,k) => {
     const b = document.createElement("button");
     b.className = "opt"; b.textContent = o;
-    b.onclick = () => {
-      btns.forEach(x => x.disabled = true);
-      const ok = k === q.correct;
-      addReview(q.q, q.options[q.correct], ok);
-      b.classList.add(ok ? "correct" : "wrong");
-      if(!ok) btns[q.correct].classList.add("correct");
-      document.getElementById("fb").innerHTML = `
-        <div class="feedback">${ok ? "Correct." : "Not quite - the answer is highlighted."} ${q.note || ""}</div>
-        <button id="nextq">${i+1 < qs.length ? "Next question" : "See result"}</button>`;
-      document.getElementById("nextq").onclick = () => runQuestions(qs, onFinish, i+1, score + (ok ? 1 : 0));
-    };
+    b.onclick = () => answer(k);
     opts.appendChild(b); return b;
   });
+  setSkip(() => answer(-1));
 }
 
 /* Heart and Hands card, reused after each Head activity */
@@ -948,6 +1062,7 @@ function readHH(){
   return { heart: h ? h.value.trim() : "", hands: d ? d.checked : false };
 }
 function withHH(name, head, max, prompt, mission){
+  setSkip(null);
   document.getElementById("stage").innerHTML = hhCard(prompt, mission);
   document.getElementById("cont").onclick = () => finishModule(name, head, max, readHH());
   paintHeader();
@@ -1040,7 +1155,7 @@ function covNode(nodes, i, acc){
    MODULE 4: WHO SAID IT
    ============================================================ */
 function runWhoSaid(){
-  const items = pickMany(WHO_SAID, 4);
+  const items = pickMany(WHO_SAID, roundSize());
   document.getElementById("stage").innerHTML = `
     <div class="card">
       <span class="badge b-game">Who Said It</span>
@@ -1060,9 +1175,10 @@ function runWhoSaid(){
 /* ============================================================
    MODULE 5: STORY BUILDER
    ============================================================ */
-let sbCards = [], sbOrder = [];
+let sbCards = [], sbOrder = [], sbItem = null;
 function runStory(){
   const item = pool(STORY, 1)[0];
+  sbItem = item;
   sbCards = item.cards;
   sbOrder = sbCards.map((_, i) => (i + 2) % sbCards.length);
   renderStory(item);
@@ -1098,7 +1214,7 @@ window.sbMove = (pos, dir) => {
   const t = pos + dir;
   if(t < 0 || t >= sbOrder.length) return;
   [sbOrder[pos], sbOrder[t]] = [sbOrder[t], sbOrder[pos]];
-  renderStory(pool(STORY,1)[0]);
+  renderStory(sbItem);
 };
 
 /* ============================================================
@@ -1287,7 +1403,7 @@ const MODULES = [
   {title:"Who Said It", badge:"Game", cls:"b-game", desc:"Identify the speaker of well-known quotations.", run:runWhoSaid},
   {title:"Story Builder", badge:"Game - for children", cls:"b-game", desc:"Put the cards of a Bible story into the right order.", run:runStory},
   {title:"Memory Verse", badge:"Head - Memory", cls:"b-head", desc:"Fill in the missing words of a memory verse.", run:runMemory},
-  {title:"Bible Trivia", badge:"Game", cls:"b-game", desc:"Fun facts and trivia from the Bible: 10 random questions, 3 lives and two lifelines.", run:runBibleQuiz},
+  {title:"Bible Trivia", badge:"Game", cls:"b-game", desc:"Fun facts and trivia from the Bible: 5, 8 or 12 random questions by level, with lives and lifelines.", run:runBibleQuiz},
   {title:"Bible Characters", badge:"Game", cls:"b-game", desc:"Guess the Bible character from clues. The fewer clues you use, the more points you earn.", run:runCharacters},
   {title:"Bible Crossword", badge:"Puzzle", cls:"b-game", desc:"Fill in a crossword of Bible people and places, using the clues.", run:runCrossword},
   {title:"Word Search", badge:"Puzzle", cls:"b-game", desc:"Find the Bible words hidden in the letter grid.", run:runWordSearch}
@@ -1296,7 +1412,7 @@ const MODULES = [
 /* ============================================================
    START
    ============================================================ */
-/* ===== BIBLE QUIZ: 10 random multiple-choice questions, 3 lives, lifelines (50:50 and Hint) ===== */
+/* ===== BIBLE QUIZ: 5, 8 or 12 random multiple-choice questions by level, lives, lifelines (50:50 and Hint) ===== */
 const QUIZ_EXTRA = [
   {book:"Genesis", q:"What was the name of the garden where Adam and Eve lived?", options:["Eden","Gilead","Gath","Bethel"], correct:0, ref:"Genesis 2:8", info:"God planted a garden in Eden, in the east."},
   {book:"Genesis", q:"Which son was Jacob's favourite?", options:["Reuben","Joseph","Judah","Benjamin"], correct:1, ref:"Genesis 37:3", info:"Jacob loved Joseph more than his other sons and gave him a special coat."},
@@ -1319,7 +1435,9 @@ const QUIZ_EXTRA = [
   {book:"Revelation", q:"Which book is the last book of the Bible?", options:["Jude","Revelation","Acts","Hebrews"], correct:1, ref:"Revelation 22", info:"Revelation closes the Bible with the vision of a new heaven and a new earth."}
 ];
 const BIBLE_QUIZ = [...QUICK, ...QUIZ_EXTRA];
-const QUIZ_LENGTH = 10;
+/* Questions per round by difficulty: Easy 5, Medium 8, Hard 12 */
+const ROUND_SIZE = { easy: 5, medium: 8, hard: 12 };
+function roundSize(){ return ROUND_SIZE[levelName()] || 8; }
 function shuffleArr(a){
   const b = [...a];
   for(let i = b.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
@@ -1335,8 +1453,8 @@ function runBibleQuiz(){
       <span class="badge b-game">Bible Trivia</span>
       <h2>Test your Bible knowledge</h2>
       ${notice(bq.deck)}
-      <p>${QUIZ_LENGTH} random questions. No question repeats within a quiz.</p>
-      <p class="muted">You have 3 lives. A wrong answer costs one life. You also have two lifelines: 50:50 removes two wrong options, and Hint shows which book the question comes from.</p>
+      <p>${bq.deck.length} random questions from across the books in your choice. No question repeats within a quiz.</p>
+      <p class="muted">You have ${bq.lives} ${bq.lives === 1 ? "life" : "lives"}. A wrong answer costs one life. Skip shows the answer and costs no life, but scores no point.${bq.fifty ? " You also have two lifelines: 50:50 removes two wrong options, and Hint shows which book the question comes from." : " There are no lifelines on this level."}</p>
       <button id="bq-go">Start quiz</button>
     </div>`;
   document.getElementById("bq-go").onclick = bqQuestion;
@@ -1374,6 +1492,7 @@ function bqDraw(){
   });
   document.getElementById("bq-fifty").onclick = bqFifty;
   document.getElementById("bq-hint").onclick = bqHint;
+  setSkip(c.answered ? null : () => bqAnswer(-1));
 }
 function bqFifty(){
   const c = bq.cur;
@@ -1390,21 +1509,23 @@ function bqAnswer(k){
   const c = bq.cur;
   if(c.answered) return;
   c.answered = true;
+  setSkip(null);
+  const skipped = k < 0;
   const ok = k === c.q.correct;
   addReview(c.q.q, c.q.options[c.q.correct], ok);
-  if(ok) bq.correct++; else bq.lives--;
+  if(ok) bq.correct++; else if(!skipped) bq.lives--;
   document.getElementById("bq-fifty").disabled = true;
   document.getElementById("bq-hint").disabled = true;
   document.querySelectorAll("#bq-opts button").forEach(b => b.disabled = true);
   const right = document.querySelector(`#bq-opts [data-k="${c.q.correct}"]`);
   if(right) right.classList.add("correct");
-  if(!ok){
+  if(!ok && !skipped){
     const wrong = document.querySelector(`#bq-opts [data-k="${k}"]`);
     if(wrong) wrong.classList.add("wrong");
   }
   const last = bq.lives <= 0 || bq.i === bq.deck.length - 1;
   document.getElementById("bq-fb").insertAdjacentHTML("beforeend", `
-    <div class="feedback">${ok ? "Correct." : "Not quite. You lost a life."} <span class="muted">Reference: ${c.q.ref}</span><br>${c.q.info}</div>
+    <div class="feedback">${ok ? "Correct." : skipped ? "Skipped. The answer is highlighted." : "Not quite. You lost a life."} <span class="muted">Reference: ${c.q.ref}</span><br>${c.q.info}</div>
     <button id="bq-next">${last ? T("finish") : "Next question"}</button>`);
   document.getElementById("bq-next").onclick = () => { bq.i++; bqQuestion(); };
 }
@@ -1438,37 +1559,37 @@ const BIBLE_CHARS = [
   {book:"Acts", name:"Barnabas", ref:"Acts 4:36-37; 9:27; 15:36-39", info:"Barnabas means son of encouragement, and he encouraged others, including Saul.",
    clues:["I was a Levite from Cyprus.","I sold a field and gave the money to the apostles.","When the believers feared Saul, I brought him to the apostles.","The apostles called me son of encouragement.","I travelled with Paul, and later with John Mark. Who am I?"]}
 ];
-const CHAR_ROUND = 5;
 let bc = null;
 function runCharacters(){
   const same = shuffleArr(BIBLE_CHARS.filter(c => inScope(c.book)));
   const other = shuffleArr(BIBLE_CHARS.filter(c => !inScope(c.book)));
-  bc = { deck: shuffleArr(BIBLE_CHARS.filter(c => inScope(c.book))).slice(0, CHAR_ROUND), i: 0, lives: lvl().lives, points: 0, shown: 1, solved: false, wrong: [], options: null };
+  bc = { deck: spread(BIBLE_CHARS.filter(c => inScope(c.book)), roundSize()), i: 0, lives: lvl().lives, points: 0, shown: 1, solved: false, skipped: false, wrong: [], options: null };
   stage().innerHTML = `
     <div class="card">
       <span class="badge b-game">Bible Characters</span>
       <h2>Who am I?</h2>
       ${notice(bc.deck)}
-      <p>${CHAR_ROUND} characters. Clues are revealed one at a time. Guess as soon as you know the answer: solving after the first clue is worth 5 points, after the second 4, and so on.</p>
-      <p class="muted">You have 3 lives. Each wrong guess costs one life. Characters do not repeat within a game.</p>
+      <p>${bc.deck.length} characters. Clues are revealed one at a time. Guess as soon as you know the answer: solving after the first clue is worth 5 points, after the second 4, and so on.</p>
+      <p class="muted">You have ${bc.lives} ${bc.lives === 1 ? "life" : "lives"}. Each wrong guess costs one life. Skip shows the answer and costs no life. Characters do not repeat within a game.</p>
       <button id="bc-go">Start</button>
     </div>`;
   document.getElementById("bc-go").onclick = bcRound;
 }
 function bcRound(){
   if(bc.lives <= 0 || bc.i >= bc.deck.length) return bcEnd();
-  bc.shown = 1; bc.solved = false; bc.wrong = []; bc.options = null;
+  bc.shown = 1; bc.solved = false; bc.skipped = false; bc.wrong = []; bc.options = null;
   bcDraw();
 }
 function bcDraw(){
   const c = bc.deck[bc.i];
-  const done = bc.solved || bc.lives <= 0;
+  const done = bc.solved || bc.skipped || bc.lives <= 0;
   if(done) addReview("Who am I? (" + c.ref + ")", c.name, bc.solved);
   const clues = c.clues.slice(0, bc.shown).map(x => `<li>${escapeHtml(x)}</li>`).join("");
   let body;
   if(done){
     const msg = bc.solved
       ? `<span class="score">Correct: ${escapeHtml(c.name)}</span> (+${6 - bc.shown} points)`
+      : bc.skipped ? `Skipped. The answer was <strong>${escapeHtml(c.name)}</strong>.`
       : `Out of lives. The answer was <strong>${escapeHtml(c.name)}</strong>.`;
     const last = bc.lives <= 0 || bc.i === bc.deck.length - 1;
     body = `<div class="feedback">${msg}<br>${escapeHtml(c.info)}<br><span class="muted">Reference: ${c.ref}</span></div>
@@ -1495,6 +1616,7 @@ function bcDraw(){
   const nextBtn = document.getElementById("bc-next");
   if(nextBtn) nextBtn.onclick = () => { bc.i++; bcRound(); };
   if(!done && bc.options) bcOptions();
+  setSkip(done ? null : () => { bc.skipped = true; bcDraw(); });
 }
 function bcOptions(){
   const c = bc.deck[bc.i];
@@ -1834,7 +1956,7 @@ const COVENANT_SUMMARY = {
 
 /* Typed-answer runner: one question at a time */
 function typedRun(items, build, answerOf, onFinish, i = 0, score = 0){
-  if(i >= items.length) return onFinish(score, items.length);
+  if(i >= items.length){ setSkip(null); return onFinish(score, items.length); }
   const it = items[i];
   stage().innerHTML = `
     <div class="card">
@@ -1846,21 +1968,23 @@ function typedRun(items, build, answerOf, onFinish, i = 0, score = 0){
     </div>`;
   const input = document.getElementById("tx");
   input.focus();
-  const go = () => {
+  const go = (skipped) => {
     const btn = document.getElementById("tx-go");
     if(btn.disabled) return;
+    setSkip(null);
     const v = normAns(input.value);
-    const right = v === normAns(answerOf(it)) || (it.accept || []).some(a => normAns(a) === v);
+    const right = !skipped && (v === normAns(answerOf(it)) || (it.accept || []).some(a => normAns(a) === v));
     addReview(it.q || it.clue || it.quote || "", answerOf(it), right);
     btn.disabled = true;
     input.disabled = true;
     document.getElementById("tx-fb").innerHTML = `
-      <div class="feedback">${right ? "Correct." : `Not quite. The answer was: <strong>${escapeHtml(answerOf(it))}</strong>.`} ${escapeHtml(it.info || "")}</div>
+      <div class="feedback">${right ? "Correct." : `${skipped ? "Skipped." : "Not quite."} The answer was: <strong>${escapeHtml(answerOf(it))}</strong>.`} ${escapeHtml(it.info || "")}</div>
       <button id="tx-next">${i + 1 < items.length ? "Next question" : "See result"}</button>`;
     document.getElementById("tx-next").onclick = () => typedRun(items, build, answerOf, onFinish, i + 1, score + (right ? 1 : 0));
   };
-  document.getElementById("tx-go").onclick = go;
-  input.addEventListener("keydown", e => { if(e.key === "Enter") go(); });
+  document.getElementById("tx-go").onclick = () => go(false);
+  input.addEventListener("keydown", e => { if(e.key === "Enter") go(false); });
+  setSkip(() => go(true));
 }
 function textIntro(name, body, onStart){
   stage().innerHTML = `<div class="card"><span class="badge b-game">${name}</span>${notice([])}${body}<button id="ti-go">Start</button></div>`;
@@ -1962,7 +2086,7 @@ function covTextNode(i, acc){
 
 /* 4. Who Said It (Text): type the speaker */
 function runWhoSaidText(){
-  const items = pickMany(WHO_SAID, 4).map(x => ({ q: `Who said: "${x.quote}"?`, answer: x.options[x.correct], info: x.note }));
+  const items = pickMany(WHO_SAID, roundSize()).map(x => ({ q: `Who said: "${x.quote}"?`, answer: x.options[x.correct], info: x.note }));
   textIntro("Who Said It (Text)", `<h2>Type the speaker</h2><p>${items.length} quotations from Scripture. Type the name or title of the speaker.</p>`, () =>
     typedRun(items, it => `<h3>${escapeHtml(it.q)}</h3>`, it => it.answer, (score, max) =>
       withHH("Who Said It (Text)", score, max,
@@ -2034,7 +2158,7 @@ function runMemoryText(){
 /* 7. Bible Trivia (Text): type the answer */
 function runTriviaText(){
   const items = deckForTrivia().map(q => ({ q: q.q, answer: q.options[q.correct], info: q.info, accept: [] }));
-  textIntro("Bible Trivia (Text)", `<h2>Type the answer</h2><p>${QUIZ_LENGTH} random questions. Type a short answer for each.</p>`, () =>
+  textIntro("Bible Trivia (Text)", `<h2>Type the answer</h2><p>${items.length} random questions. Type a short answer for each, or press Skip to see the answer.</p>`, () =>
     typedRun(items, it => `<h3>${escapeHtml(it.q)}</h3>`, it => it.answer, (score, total) =>
       withHH("Bible Trivia (Text)", score, total,
         `You answered ${score} of ${total} correctly. Which question today taught you something new about God's word?`,
@@ -2044,7 +2168,7 @@ function runTriviaText(){
 /* 8. Bible Characters (Text): read clues, type the name */
 function runCharactersText(){
   const deck = shuffleArr(BIBLE_CHARS.filter(c => inScope(c.book))).concat(shuffleArr(BIBLE_CHARS.filter(c => !inScope(c.book))));
-  const chars = shuffleArr(BIBLE_CHARS.filter(c => inScope(c.book))).slice(0, CHAR_ROUND);
+  const chars = spread(BIBLE_CHARS.filter(c => inScope(c.book)), roundSize());
   let lives = lvl().lives, points = 0;
   const end = () => withHH("Bible Characters (Text)", points, chars.length * 5,
     `You scored ${points} of ${chars.length * 5} points. Which character from today encouraged you most?`,
@@ -2067,6 +2191,7 @@ function runCharactersText(){
     const guess = () => {
       const btn = document.getElementById("tc-go");
       if(btn.disabled) return;
+      setSkip(null);
       const v = normAns(document.getElementById("tc").value);
       if(v === normAns(c.name)){
         points += 6 - shown;
@@ -2088,8 +2213,14 @@ function runCharactersText(){
     };
     document.getElementById("tc-go").onclick = guess;
     document.getElementById("tc").addEventListener("keydown", e => { if(e.key === "Enter") guess(); });
+    setSkip(() => {
+      document.getElementById("tc-go").disabled = true;
+      addReview("Who am I? (" + c.ref + ")", c.name, false);
+      document.getElementById("tc-fb").innerHTML = `<div class="feedback">Skipped. The answer was <strong>${escapeHtml(c.name)}</strong>.<br>${escapeHtml(c.info)}</div><button id="tc-next">${i + 1 < chars.length ? "Next character" : T("finish")}</button>`;
+      document.getElementById("tc-next").onclick = () => round(i + 1, 1);
+    });
   };
-  textIntro("Bible Characters (Text)", `<h2>Who am I?</h2><p>${CHAR_ROUND} characters. Read the clues, then type the name. Fewer clues used means more points.</p>`, () => round(0, 1));
+  textIntro("Bible Characters (Text)", `<h2>Who am I?</h2><p>${chars.length} characters. Read the clues, then type the name. Fewer clues used means more points. Skip shows the answer.</p>`, () => round(0, 1));
 }
 
 /* 9. Bible Crossword (Text): type each answer from its clue */
@@ -2193,7 +2324,7 @@ const GAMES = [
     formats:[ {key:"audio", label:"Listen, then type", tag:"audio", run:runMemoryAudio},
               {key:"text", label:"Type from memory", tag:"text", run:runMemoryText},
               {key:"blanks", label:"Fill the blanks", tag:"text", run:runMemory} ] },
-  { id:"trivia", title:"Bible Trivia", tagline:"Ten random questions on Bible facts, with lives and lifelines.",
+  { id:"trivia", title:"Bible Trivia", tagline:"Random questions on Bible facts (5, 8 or 12 by level), with lives and lifelines.",
     about:"Bible Trivia tests your knowledge across the Old and New Testaments. Each quiz has ten random questions, and no question repeats within a quiz.",
     how:["Answer ten random questions.","Type the answer, or choose from options.","Lose a life for each wrong answer in the multiple-choice format.","Use lifelines (50:50 and Hint) in the multiple-choice format."],
     formats:[ {key:"text", label:"Type the answer", tag:"text", run:runTriviaText},
@@ -2239,6 +2370,7 @@ function renderGames(){
 function showHome(){ home(); }
 function home(){
   window.currentView = "home";
+  setSkip(null);
   const p = activePlayer();
   if(!p) return showProfile(true);
   const st = statsFor(p.id), li = levelInfo(st.points);
@@ -2378,6 +2510,18 @@ function renderBookPicker(){
 function replayGame(){ startScope(ctx.scope, (ctx.books || []).slice()); }
 function setTest(t){ pickingTest = t; renderBookPicker(); }
 function startModule(book){ startScope("books", [book]); }
+/* Games that play one passage or puzzle: Skip loads a different one */
+const SINGLE_ITEM_GAMES = ["echo", "scene", "story", "memory", "crossword", "wordsearch"];
+function armTryAnother(f){
+  setSkip(() => {
+    REVIEW.length = 0;
+    f.run();
+    if(!SKIP_FN) armTryAnother(f);
+    paintHeader();
+    toast("Here is a different one.");
+    window.scrollTo({top:0});
+  });
+}
 function startScope(scope, books){
   const list = books || [];
   ctx = { scope, books: list, book: list[0] || null, testament: (scope === "OT" || scope === "NT") ? scope : (list[0] ? TEST(list[0]) : null) };
@@ -2386,7 +2530,9 @@ function startScope(scope, books){
   const g = GAMES[pickingGame];
   REVIEW.length = 0;
   const f = g.formats.find(x => x.key === pickingFormat && featureOn(x.tag)) || g.formats.find(x => featureOn(x.tag)) || g.formats[0];
+  setSkip(null);
   f.run();
+  if(SINGLE_ITEM_GAMES.indexOf(g.id) >= 0 && !SKIP_FN) armTryAnother(f);
   paintHeader();
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -2754,22 +2900,11 @@ function loadExtraBank(){
     })
     .catch(() => null);
 }
-/* Pick from the selected book; fall back to the nearest book only if the book has none */
-function pickOne(arr){
-  const b = arr.filter(x => inScope(x.book));
-  if(b.length) return b[Math.floor(Math.random() * b.length)];
-  return pool(arr, 1)[0];
-}
-function pickMany(arr, n){
-  const b = shuffleArr(arr.filter(x => inScope(x.book)));
-  return b.length >= n ? b.slice(0, n) : pool(arr, n);
-}
-/* Bible Trivia deck: the selected book first, then the same Testament, then the rest */
-function quizDeck(){
-  const inside = shuffleArr(BIBLE_QUIZ.filter(q => inScope(q.book)));
-  const outside = shuffleArr(BIBLE_QUIZ.filter(q => !inScope(q.book)));
-  return [...inside, ...outside].slice(0, QUIZ_LENGTH);
-}
+/* One item: a random book in the choice, then a question not seen recently */
+function pickOne(arr){ return pool(arr, 1)[0]; }
+function pickMany(arr, n){ return pool(arr, n); }
+/* Bible Trivia deck: spread across the chosen books; round length depends on the level */
+function quizDeck(){ return pool(BIBLE_QUIZ, roundSize()); }
 
 /* ---- storage: downloaded chapters live in IndexedDB (memory fallback if unavailable) ---- */
 const BIBLE_STORE = { db: null, mem: {} };

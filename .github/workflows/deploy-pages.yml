@@ -79,6 +79,7 @@ jobs:
           python3 tests/scope_check.py
           python3 tests/names_check.py
           python3 tests/crossword_check.py
+          python3 tests/skip_quit_check.py
 
   deploy:
     needs: test
